@@ -17,13 +17,16 @@
   </style>
 </head>
 <body class="pb-24">
+  <!-- 全域錯誤偵測列（有錯直接顯示，不會沒反應） -->
+  <div id="globalErrorBar" class="hidden bg-red-600 text-white text-xs p-2 text-center font-bold"></div>
+
   <!-- 頂部標頭 -->
   <header class="bg-brand text-white px-4 py-3.5 shadow-md sticky top-0 z-30 flex items-center justify-between">
     <div>
       <h1 class="text-lg font-bold tracking-wide">里好餐桌｜寄餐系統</h1>
       <p class="text-[11px] text-white/80">拍照自動辨識 • 雲端即時更新剩餘份數</p>
     </div>
-    <button id="btnSettings" type="button" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center">
+    <button id="btnSettings" type="button" onclick="openSettingsModal()" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center active:scale-95">
       <i class="fa-solid fa-gear"></i>
     </button>
   </header>
@@ -38,11 +41,11 @@
       <p class="text-xs text-stone-500 mt-1">AI 自動抓取姓名、電話、序號(#後三碼)、方案與剩餘餐數</p>
       <label class="mt-4 w-full py-3.5 bg-brand text-white rounded-xl font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition">
         <i class="fa-solid fa-camera-retro"></i> 開啟相機拍照上傳
-        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFile(this.files[0])" />
       </label>
       <label class="mt-2 inline-flex items-center gap-1 text-xs text-stone-500 cursor-pointer py-1">
         <i class="fa-regular fa-image"></i> 從相簿選取照片
-        <input type="file" id="albumInput" accept="image/*" class="hidden" />
+        <input type="file" id="albumInput" accept="image/*" class="hidden" onchange="handleFile(this.files[0])" />
       </label>
     </div>
 
@@ -54,10 +57,10 @@
         <p id="scanStatusText" class="text-sm font-bold">AI 辨識簽領表中...</p>
       </div>
       <div class="p-2 flex justify-between items-center bg-stone-50 border-t border-stone-200">
-        <button id="btnRetryOCR" type="button" class="text-xs px-3 py-1.5 bg-amber-100 text-amber-800 rounded-lg font-bold hidden">
+        <button id="btnRetryOCR" type="button" onclick="retryOCR()" class="text-xs px-3 py-1.5 bg-amber-100 text-amber-800 rounded-lg font-bold hidden">
           <i class="fa-solid fa-rotate-right mr-1"></i>立即重新辨識
         </button>
-        <button id="btnRetake" type="button" class="text-xs px-3 py-1.5 bg-stone-200 rounded-lg font-medium ml-auto">重新拍攝</button>
+        <button id="btnRetake" type="button" onclick="resetCapture()" class="text-xs px-3 py-1.5 bg-stone-200 rounded-lg font-medium ml-auto">重新拍攝</button>
       </div>
     </div>
 
@@ -65,7 +68,7 @@
     <div id="statusBox" class="hidden p-3 rounded-xl text-xs font-bold text-center break-words"></div>
 
     <!-- 核對表單 -->
-    <form id="mealForm" class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col gap-3">
+    <form id="mealForm" onsubmit="submitForm(event)" class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col gap-3">
       <h3 class="font-bold text-sm text-stone-800 border-b border-stone-100 pb-2">① 核對顧客與剩餘數量</h3>
       <div class="grid grid-cols-2 gap-2.5">
         <div>
@@ -74,7 +77,7 @@
         </div>
         <div>
           <label class="text-xs font-bold text-stone-600">顧客電話 *</label>
-          <input id="fPhone" type="tel" required class="w-full mt-1 px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-xl" />
+          <input id="fPhone" type="tel" required onblur="autoFillSeqFromPhone()" class="w-full mt-1 px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-xl" />
         </div>
       </div>
 
@@ -154,51 +157,67 @@
         <input id="cfgApiKey" type="text" placeholder="填入您的 Gemini API Key" class="w-full mt-1 px-3 py-2 text-xs border rounded-lg" />
       </div>
       <div class="flex gap-2 mt-2">
-        <button id="btnCloseSettings" type="button" class="flex-1 py-2 bg-stone-200 rounded-xl text-xs font-bold">取消</button>
-        <button id="btnSaveSettings" type="button" class="flex-1 py-2 bg-brand text-white rounded-xl text-xs font-bold">儲存設定</button>
+        <button id="btnCloseSettings" type="button" onclick="closeSettingsModal()" class="flex-1 py-2 bg-stone-200 rounded-xl text-xs font-bold">取消</button>
+        <button id="btnSaveSettings" type="button" onclick="saveSettingsModal()" class="flex-1 py-2 bg-brand text-white rounded-xl text-xs font-bold">儲存設定</button>
       </div>
     </div>
   </div>
 
   <script>
-    const PLAN_MAP = {
+    window.onerror = function (msg, url, line) {
+      var bar = document.getElementById("globalErrorBar");
+      if (bar) {
+        bar.textContent = "程式錯誤 (第 " + line + " 行)：" + msg;
+        bar.classList.remove("hidden");
+      }
+    };
+
+    var PLAN_MAP = {
       "健康餐盒 10份 (贈5飲)": { meals: 10, drinks: 5 },
       "健康餐盒 20份 (贈15飲)": { meals: 20, drinks: 15 },
       "吃得飽沙拉 10份 (贈10飲)": { meals: 10, drinks: 10 },
       "吃得飽沙拉 20份 (贈20飲)": { meals: 20, drinks: 20 }
     };
 
-    const $ = id => document.getElementById(id);
-    let currentImageBase64 = "";
+    var currentImageBase64 = "";
+
+    function $(id) {
+      return document.getElementById(id);
+    }
 
     // 自動讀取網址參數並寫入本機設定
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("sheetUrl")) localStorage.setItem("liho_meal_sheet", params.get("sheetUrl").trim());
-    if (params.get("apiKey")) localStorage.setItem("liho_meal_key", params.get("apiKey").trim());
+    try {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get("sheetUrl")) localStorage.setItem("liho_meal_sheet", params.get("sheetUrl").trim());
+      if (params.get("apiKey")) localStorage.setItem("liho_meal_key", params.get("apiKey").trim());
+    } catch (e) {}
 
-    $("btnSettings").onclick = () => {
+    function openSettingsModal() {
       $("cfgSheetUrl").value = localStorage.getItem("liho_meal_sheet") || "";
       $("cfgApiKey").value = localStorage.getItem("liho_meal_key") || "";
       $("settingsModal").classList.remove("hidden");
-    };
-    $("btnCloseSettings").onclick = () => $("settingsModal").classList.add("hidden");
-    $("btnSaveSettings").onclick = () => {
+    }
+
+    function closeSettingsModal() {
+      $("settingsModal").classList.add("hidden");
+    }
+
+    function saveSettingsModal() {
       localStorage.setItem("liho_meal_sheet", $("cfgSheetUrl").value.trim());
       localStorage.setItem("liho_meal_key", $("cfgApiKey").value.trim());
       $("settingsModal").classList.add("hidden");
       showStatus("設定已儲存！", "success");
-    };
+    }
 
-    // 手動修改電話時，若序號為空自動補後三碼
-    $("fPhone").addEventListener("blur", () => {
+    function autoFillSeqFromPhone() {
       if (!$("fSeq").value.trim()) {
-        const cleanPhone = $("fPhone").value.replace(/\D/g, "");
+        var cleanPhone = $("fPhone").value.replace(/\D/g, "");
         if (cleanPhone.length >= 3) $("fSeq").value = cleanPhone.slice(-3);
       }
-    });
+    }
 
-    function showStatus(msg, type = "info") {
-      const box = $("statusBox");
+    function showStatus(msg, type) {
+      var box = $("statusBox");
       box.className = "p-3 rounded-xl text-xs font-bold text-center break-words " +
         (type === "success" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
          type === "error" ? "bg-red-50 text-red-700 border border-red-200" :
@@ -207,58 +226,24 @@
       box.classList.remove("hidden");
     }
 
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    function sleep(ms) {
+      return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
 
-    // 輕量化壓縮照片 (800px / 0.65) 加快 AI 辨識與雲端試算表同步
     function compressImage(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("讀取照片失敗"));
-        reader.onload = e => {
-          const img = new Image();
-          img.onerror = () => reject(new Error("解析照片失敗"));
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const max = 800;
-            let w = img.width, h = img.height;
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onerror = function () { reject(new Error("讀取照片失敗")); };
+        reader.onload = function (e) {
+          var img = new Image();
+          img.onerror = function () { reject(new Error("解析照片失敗")); };
+          img.onload = function () {
+            var canvas = document.createElement("canvas");
+            var max = 800;
+            var w = img.width;
+            var h = img.height;
             if (w > max || h > max) {
               if (w > h) { h = Math.round(h * max / w); w = max; }
               else { w = Math.round(w * max / h); h = max; }
             }
-            canvas.width = w; canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL("image/jpeg", 0.65));
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function handleFile(file) {
-      if (!file) return;
-      try {
-        currentImageBase64 = await compressImage(file);
-        $("previewImg").src = currentImageBase64;
-        $("captureCard").classList.add("hidden");
-        $("previewCard").classList.remove("hidden");
-        $("btnRetryOCR").classList.add("hidden");
-        await runGeminiOCR(currentImageBase64);
-      } catch (err) {
-        showStatus("照片處理失敗：" + err.message, "error");
-      }
-    }
-
-    $("cameraInput").onchange = e => handleFile(e.target.files[0]);
-    $("albumInput").onchange = e => handleFile(e.target.files[0]);
-    $("btnRetryOCR").onclick = () => {
-      if (currentImageBase64) runGeminiOCR(currentImageBase64);
-    };
-    $("btnRetake").onclick = () => {
-      currentImageBase64 = "";
-      $("cameraInput").value = "";
-      $("albumInput").value = "";
-      $("btnRetryOCR").classList.add("hidden");
-      $("previewCard").classList.add("hidden");
-      $("captureCard").classList.remove("hidden");
-      $("statusBox").classList.add("hidden
+            canvas.width = w;
