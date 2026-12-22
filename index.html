@@ -7,7 +7,11 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
-    body { background-color: #FAF7F2; color: #2D2622; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; }
+    body {
+      background-color: #FAF7F2;
+      color: #2D2622;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+    }
     .bg-brand { background-color: #9B443B; }
     .text-brand { color: #9B443B; }
   </style>
@@ -19,7 +23,7 @@
       <h1 class="text-lg font-bold tracking-wide">里好餐桌｜寄餐系統</h1>
       <p class="text-[11px] text-white/80">拍照自動辨識 • 雲端即時更新剩餘份數</p>
     </div>
-    <button id="btnSettings" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center">
+    <button id="btnSettings" type="button" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center">
       <i class="fa-solid fa-gear"></i>
     </button>
   </header>
@@ -44,15 +48,18 @@
 
     <!-- 預覽與掃描狀態 -->
     <div id="previewCard" class="hidden bg-white rounded-2xl overflow-hidden border border-stone-200 shadow-sm relative">
-      <img id="previewImg" class="w-full max-h-64 object-contain bg-stone-900" />
+      <img id="previewImg" alt="單據預覽" class="w-full max-h-64 object-contain bg-stone-900" />
       <div id="scanOverlay" class="hidden absolute inset-0 bg-stone-900/70 text-white flex flex-col items-center justify-center">
         <div class="w-10 h-10 border-4 border-white/30 border-t-white rounded-full animate-spin mb-2"></div>
-        <p class="text-sm font-bold">AI 辨識簽領表中...</p>
+        <p id="scanStatusText" class="text-sm font-bold">AI 辨識簽領表中...</p>
       </div>
       <div class="p-2 flex justify-end bg-stone-50 border-t border-stone-200">
-        <button id="btnRetake" class="text-xs px-3 py-1.5 bg-stone-200 rounded-lg font-medium">重新拍攝</button>
+        <button id="btnRetake" type="button" class="text-xs px-3 py-1.5 bg-stone-200 rounded-lg font-medium">重新拍攝</button>
       </div>
     </div>
+
+    <!-- 狀態提示框 -->
+    <div id="statusBox" class="hidden p-3 rounded-xl text-xs font-bold text-center break-words"></div>
 
     <!-- 核對表單 -->
     <form id="mealForm" class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col gap-3">
@@ -129,8 +136,6 @@
         <i class="fa-solid fa-cloud-arrow-up"></i> 確認無誤 • 更新雲端試算表
       </button>
     </form>
-
-    <div id="statusBox" class="hidden p-3 rounded-xl text-xs font-bold text-center"></div>
   </main>
 
   <!-- 設定視窗 -->
@@ -146,8 +151,8 @@
         <input id="cfgApiKey" type="text" placeholder="填入您的 Gemini API Key" class="w-full mt-1 px-3 py-2 text-xs border rounded-lg" />
       </div>
       <div class="flex gap-2 mt-2">
-        <button id="btnCloseSettings" class="flex-1 py-2 bg-stone-200 rounded-xl text-xs font-bold">取消</button>
-        <button id="btnSaveSettings" class="flex-1 py-2 bg-brand text-white rounded-xl text-xs font-bold">儲存設定</button>
+        <button id="btnCloseSettings" type="button" class="flex-1 py-2 bg-stone-200 rounded-xl text-xs font-bold">取消</button>
+        <button id="btnSaveSettings" type="button" class="flex-1 py-2 bg-brand text-white rounded-xl text-xs font-bold">儲存設定</button>
       </div>
     </div>
   </div>
@@ -163,9 +168,10 @@
     const $ = id => document.getElementById(id);
     let currentImageBase64 = "";
 
+    // 自動讀取網址參數並寫入本機設定
     const params = new URLSearchParams(window.location.search);
-    if (params.get("sheetUrl")) localStorage.setItem("liho_meal_sheet", params.get("sheetUrl"));
-    if (params.get("apiKey")) localStorage.setItem("liho_meal_key", params.get("apiKey"));
+    if (params.get("sheetUrl")) localStorage.setItem("liho_meal_sheet", params.get("sheetUrl").trim());
+    if (params.get("apiKey")) localStorage.setItem("liho_meal_key", params.get("apiKey").trim());
 
     $("btnSettings").onclick = () => {
       $("cfgSheetUrl").value = localStorage.getItem("liho_meal_sheet") || "";
@@ -182,7 +188,7 @@
 
     function showStatus(msg, type = "info") {
       const box = $("statusBox");
-      box.className = "p-3 rounded-xl text-xs font-bold text-center " +
+      box.className = "p-3 rounded-xl text-xs font-bold text-center break-words " +
         (type === "success" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
          type === "error" ? "bg-red-50 text-red-700 border border-red-200" :
          "bg-amber-50 text-amber-700 border border-amber-200");
@@ -190,14 +196,17 @@
       box.classList.remove("hidden");
     }
 
+    // 輕量化壓縮照片 (900px / 0.72) 確保手機網路秒傳
     function compressImage(file) {
-      return new Promise(resolve => {
+      return new Promise((resolve, reject) => {
         const reader = new FileReader();
+        reader.onerror = () => reject(new Error("讀取照片失敗"));
         reader.onload = e => {
           const img = new Image();
+          img.onerror = () => reject(new Error("解析照片失敗"));
           img.onload = () => {
             const canvas = document.createElement("canvas");
-            const max = 1280;
+            const max = 900;
             let w = img.width, h = img.height;
             if (w > max || h > max) {
               if (w > h) { h = Math.round(h * max / w); w = max; }
@@ -205,7 +214,7 @@
             }
             canvas.width = w; canvas.height = h;
             canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL("image/jpeg", 0.8));
+            resolve(canvas.toDataURL("image/jpeg", 0.72));
           };
           img.src = e.target.result;
         };
@@ -215,19 +224,26 @@
 
     async function handleFile(file) {
       if (!file) return;
-      currentImageBase64 = await compressImage(file);
-      $("previewImg").src = currentImageBase64;
-      $("captureCard").classList.add("hidden");
-      $("previewCard").classList.remove("hidden");
-      await runGeminiOCR(currentImageBase64);
+      try {
+        currentImageBase64 = await compressImage(file);
+        $("previewImg").src = currentImageBase64;
+        $("captureCard").classList.add("hidden");
+        $("previewCard").classList.remove("hidden");
+        await runGeminiOCR(currentImageBase64);
+      } catch (err) {
+        showStatus("照片處理失敗：" + err.message, "error");
+      }
     }
 
     $("cameraInput").onchange = e => handleFile(e.target.files[0]);
     $("albumInput").onchange = e => handleFile(e.target.files[0]);
     $("btnRetake").onclick = () => {
       currentImageBase64 = "";
+      $("cameraInput").value = "";
+      $("albumInput").value = "";
       $("previewCard").classList.add("hidden");
       $("captureCard").classList.remove("hidden");
+      $("statusBox").classList.add("hidden");
     };
 
     async function runGeminiOCR(dataUrl) {
@@ -236,21 +252,23 @@
         showStatus("請先點擊右上角 ⚙️ 設定 Gemini API Key", "error");
         return;
       }
+
       $("scanOverlay").classList.remove("hidden");
+      $("statusBox").classList.add("hidden");
       const base64Data = dataUrl.split(",")[1];
 
-      const prompt = `請辨識這張「里好餐桌 寄餐兌換簽領表」照片，並只回傳純 JSON（不要 Markdown 標記）：
+      const prompt = `請辨識這張「里好餐桌 寄餐兌換簽領表」照片，只回傳純 JSON（不要 Markdown 標記）：
 {
   "customerName": "顧客姓名",
   "customerPhone": "顧客電話",
-  "purchaseDate": "預購日期(西元 YYYY/MM/DD，若為民國年如115年請轉成2026)",
-  "planName": "必須為以下四選一：健康餐盒 10份 (贈5飲) | 健康餐盒 20份 (贈15飲) | 吃得飽沙拉 10份 (贈10飲) | 吃得飽沙拉 20份 (贈20飲)",
-  "seq": "表格中『最後一列有填寫』的序號，例如 01",
+  "purchaseDate": "預購日期(西元 YYYY/MM/DD，民國年如115年轉2026)",
+  "planName": "必須為四選一：健康餐盒 10份 (贈5飲) | 健康餐盒 20份 (贈15飲) | 吃得飽沙拉 10份 (贈10飲) | 吃得飽沙拉 20份 (贈20飲)",
+  "seq": "表格中最後一列有填寫的序號，例如 01",
   "lastRedeemDate": "最後一列的兌換日期(西元 YYYY/MM/DD)",
   "usedMeals": 數字(本次領取餐點份數),
-  "remainingMeals": 數字(最後一列的餐點剩餘份數；若表內無紀錄則填方案總份數),
+  "remainingMeals": 數字(最後一列的餐點剩餘份數；若表內無紀錄填方案總份數),
   "usedDrinks": 數字(本次兌換飲品次數),
-  "remainingDrinks": 數字(最後一列的飲品剩餘次數；若表內無紀錄則填方案贈送總次數),
+  "remainingDrinks": 數字(最後一列的飲品剩餘次數；若表內無紀錄填方案贈送總次數),
   "upgradeFee": 數字(最後一列的升級補差額，無則填 0),
   "staff": "經手店員"
 }`;
@@ -261,6 +279,10 @@
 
       try {
         for (const model of models) {
+          $("scanStatusText").textContent = `AI 辨識中 (${model})...`;
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 10000);
+
           try {
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
               method: "POST",
@@ -268,6 +290,7 @@
                 "Content-Type": "application/json",
                 "x-goog-api-key": apiKey
               },
+              signal: controller.signal,
               body: JSON.stringify({
                 contents: [{
                   role: "user",
@@ -275,9 +298,14 @@
                     { text: prompt },
                     { inline_data: { mime_type: "image/jpeg", data: base64Data } }
                   ]
-                }]
+                }],
+                generationConfig: {
+                  temperature: 0.1,
+                  maxOutputTokens: 400
+                }
               })
             });
+            clearTimeout(timeoutId);
 
             const json = await res.json();
             if (json.error) {
@@ -295,7 +323,8 @@
             parsed = JSON.parse(match[0]);
             if (parsed) break;
           } catch (e) {
-            lastErr = `[${model}] ${e.message}`;
+            clearTimeout(timeoutId);
+            lastErr = e.name === "AbortError" ? `[${model}] 連線逾時` : `[${model}] ${e.message}`;
           }
         }
 
@@ -315,7 +344,7 @@
         $("fRemDrinks").value = parsed.remainingDrinks ?? PLAN_MAP[$("fPlan").value].drinks;
         $("fUpgrade").value = parsed.upgradeFee ?? 0;
         $("fStaff").value = parsed.staff || "";
-        showStatus("辨識完成！請確認數字無誤後按下更新", "success");
+        showStatus("✅ 辨識完成！請核對數字無誤後按下更新", "success");
       } catch (err) {
         showStatus("AI 辨識失敗：" + err.message, "error");
       } finally {
@@ -330,6 +359,7 @@
         showStatus("請先點擊右上角 ⚙️ 設定 Apps Script 網址", "error");
         return;
       }
+
       const plan = $("fPlan").value;
       const planInfo = PLAN_MAP[plan] || { meals: 0, drinks: 0 };
 
@@ -353,6 +383,7 @@
 
       $("btnSubmit").disabled = true;
       $("btnSubmit").textContent = "正在同步至雲端試算表...";
+
       try {
         await fetch(sheetUrl, {
           method: "POST",
