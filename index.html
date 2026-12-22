@@ -17,7 +17,6 @@
   </style>
 </head>
 <body class="pb-24">
-  <!-- 全域錯誤偵測列（有錯直接顯示，不會沒反應） -->
   <div id="globalErrorBar" class="hidden bg-red-600 text-white text-xs p-2 text-center font-bold"></div>
 
   <!-- 頂部標頭 -->
@@ -26,7 +25,7 @@
       <h1 class="text-lg font-bold tracking-wide">里好餐桌｜寄餐系統</h1>
       <p class="text-[11px] text-white/80">拍照自動辨識 • 雲端即時更新剩餘份數</p>
     </div>
-    <button id="btnSettings" type="button" onclick="openSettingsModal()" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center active:scale-95">
+    <button id="btnSettings" type="button" onclick="window.openSettingsModal()" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center active:scale-95">
       <i class="fa-solid fa-gear"></i>
     </button>
   </header>
@@ -41,11 +40,11 @@
       <p class="text-xs text-stone-500 mt-1">AI 自動抓取姓名、電話、序號(#後三碼)、方案與剩餘餐數</p>
       <label class="mt-4 w-full py-3.5 bg-brand text-white rounded-xl font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition">
         <i class="fa-solid fa-camera-retro"></i> 開啟相機拍照上傳
-        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFile(this.files[0])" />
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="window.handleFile(this.files[0])" />
       </label>
       <label class="mt-2 inline-flex items-center gap-1 text-xs text-stone-500 cursor-pointer py-1">
         <i class="fa-regular fa-image"></i> 從相簿選取照片
-        <input type="file" id="albumInput" accept="image/*" class="hidden" onchange="handleFile(this.files[0])" />
+        <input type="file" id="albumInput" accept="image/*" class="hidden" onchange="window.handleFile(this.files[0])" />
       </label>
     </div>
 
@@ -57,10 +56,10 @@
         <p id="scanStatusText" class="text-sm font-bold">AI 辨識簽領表中...</p>
       </div>
       <div class="p-2 flex justify-between items-center bg-stone-50 border-t border-stone-200">
-        <button id="btnRetryOCR" type="button" onclick="retryOCR()" class="text-xs px-3 py-1.5 bg-amber-100 text-amber-800 rounded-lg font-bold hidden">
+        <button id="btnRetryOCR" type="button" onclick="window.retryOCR()" class="text-xs px-3 py-1.5 bg-amber-100 text-amber-800 rounded-lg font-bold hidden">
           <i class="fa-solid fa-rotate-right mr-1"></i>立即重新辨識
         </button>
-        <button id="btnRetake" type="button" onclick="resetCapture()" class="text-xs px-3 py-1.5 bg-stone-200 rounded-lg font-medium ml-auto">重新拍攝</button>
+        <button id="btnRetake" type="button" onclick="window.resetCapture()" class="text-xs px-3 py-1.5 bg-stone-200 rounded-lg font-medium ml-auto">重新拍攝</button>
       </div>
     </div>
 
@@ -68,7 +67,7 @@
     <div id="statusBox" class="hidden p-3 rounded-xl text-xs font-bold text-center break-words"></div>
 
     <!-- 核對表單 -->
-    <form id="mealForm" onsubmit="submitForm(event)" class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col gap-3">
+    <form id="mealForm" onsubmit="window.submitForm(event)" class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col gap-3">
       <h3 class="font-bold text-sm text-stone-800 border-b border-stone-100 pb-2">① 核對顧客與剩餘數量</h3>
       <div class="grid grid-cols-2 gap-2.5">
         <div>
@@ -77,7 +76,7 @@
         </div>
         <div>
           <label class="text-xs font-bold text-stone-600">顧客電話 *</label>
-          <input id="fPhone" type="tel" required onblur="autoFillSeqFromPhone()" class="w-full mt-1 px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-xl" />
+          <input id="fPhone" type="tel" required onblur="window.autoFillSeqFromPhone()" class="w-full mt-1 px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-xl" />
         </div>
       </div>
 
@@ -157,8 +156,8 @@
         <input id="cfgApiKey" type="text" placeholder="填入您的 Gemini API Key" class="w-full mt-1 px-3 py-2 text-xs border rounded-lg" />
       </div>
       <div class="flex gap-2 mt-2">
-        <button id="btnCloseSettings" type="button" onclick="closeSettingsModal()" class="flex-1 py-2 bg-stone-200 rounded-xl text-xs font-bold">取消</button>
-        <button id="btnSaveSettings" type="button" onclick="saveSettingsModal()" class="flex-1 py-2 bg-brand text-white rounded-xl text-xs font-bold">儲存設定</button>
+        <button id="btnCloseSettings" type="button" onclick="window.closeSettingsModal()" class="flex-1 py-2 bg-stone-200 rounded-xl text-xs font-bold">取消</button>
+        <button id="btnSaveSettings" type="button" onclick="window.saveSettingsModal()" class="flex-1 py-2 bg-brand text-white rounded-xl text-xs font-bold">儲存設定</button>
       </div>
     </div>
   </div>
@@ -185,36 +184,35 @@
       return document.getElementById(id);
     }
 
-    // 自動讀取網址參數並寫入本機設定
     try {
       var params = new URLSearchParams(window.location.search);
       if (params.get("sheetUrl")) localStorage.setItem("liho_meal_sheet", params.get("sheetUrl").trim());
       if (params.get("apiKey")) localStorage.setItem("liho_meal_key", params.get("apiKey").trim());
     } catch (e) {}
 
-    function openSettingsModal() {
+    window.openSettingsModal = function () {
       $("cfgSheetUrl").value = localStorage.getItem("liho_meal_sheet") || "";
       $("cfgApiKey").value = localStorage.getItem("liho_meal_key") || "";
       $("settingsModal").classList.remove("hidden");
-    }
+    };
 
-    function closeSettingsModal() {
+    window.closeSettingsModal = function () {
       $("settingsModal").classList.add("hidden");
-    }
+    };
 
-    function saveSettingsModal() {
+    window.saveSettingsModal = function () {
       localStorage.setItem("liho_meal_sheet", $("cfgSheetUrl").value.trim());
       localStorage.setItem("liho_meal_key", $("cfgApiKey").value.trim());
       $("settingsModal").classList.add("hidden");
       showStatus("設定已儲存！", "success");
-    }
+    };
 
-    function autoFillSeqFromPhone() {
+    window.autoFillSeqFromPhone = function () {
       if (!$("fSeq").value.trim()) {
         var cleanPhone = $("fPhone").value.replace(/\D/g, "");
         if (cleanPhone.length >= 3) $("fSeq").value = cleanPhone.slice(-3);
       }
-    }
+    };
 
     function showStatus(msg, type) {
       var box = $("statusBox");
@@ -247,3 +245,243 @@
               else { w = Math.round(w * max / h); h = max; }
             }
             canvas.width = w;
+            canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.65));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.handleFile = async function (file) {
+      if (!file) return;
+      try {
+        currentImageBase64 = await compressImage(file);
+        $("previewImg").src = currentImageBase64;
+        $("captureCard").classList.add("hidden");
+        $("previewCard").classList.remove("hidden");
+        $("btnRetryOCR").classList.add("hidden");
+        await runGeminiOCR(currentImageBase64);
+      } catch (err) {
+        showStatus("照片處理失敗：" + err.message, "error");
+      }
+    };
+
+    window.retryOCR = function () {
+      if (currentImageBase64) runGeminiOCR(currentImageBase64);
+    };
+
+    window.resetCapture = function () {
+      currentImageBase64 = "";
+      $("cameraInput").value = "";
+      $("albumInput").value = "";
+      $("btnRetryOCR").classList.add("hidden");
+      $("previewCard").classList.add("hidden");
+      $("captureCard").classList.remove("hidden");
+      $("statusBox").classList.add("hidden");
+    };
+
+    async function runGeminiOCR(dataUrl) {
+      var apiKey = localStorage.getItem("liho_meal_key");
+      if (!apiKey) {
+        showStatus("請先點擊右上角 ⚙️ 設定 Gemini API Key", "error");
+        return;
+      }
+
+      $("scanOverlay").classList.remove("hidden");
+      $("btnRetryOCR").classList.add("hidden");
+      $("statusBox").classList.add("hidden");
+      var base64Data = dataUrl.split(",")[1];
+
+      var prompt = "請辨識這張「里好餐桌 寄餐兌換簽領表」照片，只回傳純 JSON（不要 Markdown 標記）：\n" +
+        "{\n" +
+        '  "customerName": "顧客姓名",\n' +
+        '  "customerPhone": "顧客電話",\n' +
+        '  "purchaseDate": "預購日期(西元 YYYY/MM/DD，民國年如115年轉2026)",\n' +
+        '  "planName": "必須為四選一：健康餐盒 10份 (贈5飲) | 健康餐盒 20份 (贈15飲) | 吃得飽沙拉 10份 (贈10飲) | 吃得飽沙拉 20份 (贈20飲)",\n' +
+        '  "seq": "白紙右上角手寫的 #XXX 編號（只保留數字，例如 537 或 030；若右上角沒寫則填顧客電話後三碼）",\n' +
+        '  "lastRedeemDate": "最後一列的兌換日期(西元 YYYY/MM/DD)",\n' +
+        '  "usedMeals": 數字(本次領取餐點份數),\n' +
+        '  "remainingMeals": 數字(最後一列的餐點剩餘份數；若表內無紀錄填方案總份數),\n' +
+        '  "usedDrinks": 數字(本次兌換飲品次數),\n' +
+        '  "remainingDrinks": 數字(最後一列的飲品剩餘次數；若表內無紀錄填方案贈送總次數),\n' +
+        '  "upgradeFee": 數字(最後一列的升級補差額，無則填 0),\n' +
+        '  "staff": "經手店員"\n' +
+        "}";
+
+      var models = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"];
+      var parsed = null;
+      var lastErr = "";
+
+      try {
+        for (var i = 0; i < models.length; i++) {
+          var model = models[i];
+          for (var attempt = 1; attempt <= 2; attempt++) {
+            $("scanStatusText").textContent = attempt === 1
+              ? "AI 辨識中 (" + model + ")..."
+              : "伺服器繁忙，自動重試中 (" + model + ")...";
+
+            var controller = new AbortController();
+            var timeoutId = setTimeout(function () { controller.abort(); }, 15000);
+
+            try {
+              var res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-goog-api-key": apiKey
+                },
+                signal: controller.signal,
+                body: JSON.stringify({
+                  contents: [{
+                    role: "user",
+                    parts: [
+                      { text: prompt },
+                      { inline_data: { mime_type: "image/jpeg", data: base64Data } }
+                    ]
+                  }],
+                  generationConfig: {
+                    temperature: 0.1,
+                    maxOutputTokens: 2048,
+                    responseMimeType: "application/json"
+                  }
+                })
+              });
+              clearTimeout(timeoutId);
+
+              var json = await res.json();
+              if (json.error) {
+                lastErr = "[" + model + "] " + json.error.message;
+                var isBusy = res.status === 503 || res.status === 429 ||
+                  /high demand|overloaded|try again|unavailable/i.test(json.error.message);
+                if (isBusy && attempt === 1) {
+                  await sleep(1200);
+                  continue;
+                }
+                break;
+              }
+
+              var raw = "";
+              if (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0]) {
+                raw = json.candidates[0].content.parts[0].text || "";
+              }
+              var match = raw.match(/\{[\s\S]*\}/);
+              if (!match) {
+                lastErr = "[" + model + "] 未回傳有效 JSON";
+                break;
+              }
+
+              parsed = JSON.parse(match[0]);
+              if (parsed) break;
+            } catch (e) {
+              clearTimeout(timeoutId);
+              lastErr = e.name === "AbortError" ? "[" + model + "] 連線逾時" : "[" + model + "] " + e.message;
+              if (attempt === 1) {
+                await sleep(1000);
+                continue;
+              }
+            }
+          }
+          if (parsed) break;
+        }
+
+        if (!parsed) {
+          throw new Error(lastErr || "伺服器未回傳辨識結果");
+        }
+
+        $("fName").value = parsed.customerName || "";
+        $("fPhone").value = parsed.customerPhone || "";
+        $("fPurchaseDate").value = parsed.purchaseDate || "";
+        if (PLAN_MAP[parsed.planName]) $("fPlan").value = parsed.planName;
+
+        var cleanPhone = String(parsed.customerPhone || "").replace(/\D/g, "");
+        var fallbackSeq = cleanPhone.length >= 3 ? cleanPhone.slice(-3) : "";
+        var rawSeq = String(parsed.seq || "").replace(/[^0-9]/g, "");
+        $("fSeq").value = (rawSeq.length === 3 ? rawSeq : "") || fallbackSeq || rawSeq;
+
+        $("fRedeemDate").value = parsed.lastRedeemDate || "";
+        $("fUsedMeals").value = parsed.usedMeals !== undefined ? parsed.usedMeals : 0;
+        $("fRemMeals").value = parsed.remainingMeals !== undefined ? parsed.remainingMeals : PLAN_MAP[$("fPlan").value].meals;
+        $("fUsedDrinks").value = parsed.usedDrinks !== undefined ? parsed.usedDrinks : 0;
+        $("fRemDrinks").value = parsed.remainingDrinks !== undefined ? parsed.remainingDrinks : PLAN_MAP[$("fPlan").value].drinks;
+        $("fUpgrade").value = parsed.upgradeFee !== undefined ? parsed.upgradeFee : 0;
+        $("fStaff").value = parsed.staff || "";
+        showStatus("✅ 辨識完成！請核對數字無誤後按下更新", "success");
+      } catch (err) {
+        $("btnRetryOCR").classList.remove("hidden");
+        showStatus("AI 辨識失敗：" + err.message, "error");
+      } finally {
+        $("scanOverlay").classList.add("hidden");
+      }
+    }
+
+    window.submitForm = async function (e) {
+      e.preventDefault();
+      var sheetUrl = localStorage.getItem("liho_meal_sheet");
+      if (!sheetUrl) {
+        showStatus("請先點擊右上角 ⚙️ 設定 Apps Script 網址", "error");
+        return;
+      }
+
+      var plan = $("fPlan").value;
+      var planInfo = PLAN_MAP[plan] || { meals: 0, drinks: 0 };
+
+      var cleanPhone = $("fPhone").value.replace(/\D/g, "");
+      var seqVal = $("fSeq").value.trim().replace(/^#/, "");
+      if (!seqVal && cleanPhone.length >= 3) {
+        seqVal = cleanPhone.slice(-3);
+        $("fSeq").value = seqVal;
+      }
+
+      var payload = {
+        customerName: $("fName").value.trim(),
+        customerPhone: $("fPhone").value.trim(),
+        purchaseDate: $("fPurchaseDate").value.trim(),
+        planName: plan,
+        totalMeals: planInfo.meals,
+        totalDrinks: planInfo.drinks,
+        seq: seqVal,
+        lastRedeemDate: $("fRedeemDate").value.trim(),
+        usedMeals: Number($("fUsedMeals").value) || 0,
+        remainingMeals: Number($("fRemMeals").value),
+        usedDrinks: Number($("fUsedDrinks").value) || 0,
+        remainingDrinks: Number($("fRemDrinks").value),
+        upgradeFee: Number($("fUpgrade").value) || 0,
+        staff: $("fStaff").value.trim(),
+        imageBase64: currentImageBase64
+      };
+
+      $("btnSubmit").disabled = true;
+      $("btnSubmit").textContent = "正在同步至雲端試算表...";
+
+      var controller = new AbortController();
+      var uploadTimeout = setTimeout(function () { controller.abort(); }, 5000);
+
+      try {
+        await fetch(sheetUrl, {
+          method: "POST",
+          mode: "no-cors",
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify(payload)
+        });
+        clearTimeout(uploadTimeout);
+        showStatus("✅ 已送出！顧客「" + payload.customerName + "」(#" + payload.seq + ") 剩餘餐數：" + payload.remainingMeals + " 份 / 飲品：" + payload.remainingDrinks + " 次", "success");
+      } catch (err) {
+        clearTimeout(uploadTimeout);
+        if (err.name === "AbortError") {
+          showStatus("✅ 資料已背景送出（Google 處理照片中），請稍後重整試算表確認「" + payload.customerName + "」(#" + payload.seq + ")", "success");
+        } else {
+          showStatus("上傳失敗：" + err.message, "error");
+        }
+      } finally {
+        $("btnSubmit").disabled = false;
+        $("btnSubmit").innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> 確認無誤 • 更新雲端試算表';
+      }
+    };
+  </script>
+</body>
+</html>
