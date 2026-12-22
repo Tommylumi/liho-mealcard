@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>里好餐桌 • 寄餐兌換管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body { background-color: #FAF7F2; color: #2D2622; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; }
+    .bg-brand { background-color: #9B443B; }
+    .text-brand { color: #9B443B; }
+  </style>
+</head>
+<body class="pb-24">
+  <!-- 頂部標頭 -->
+  <header class="bg-brand text-white px-4 py-3.5 shadow-md sticky top-0 z-30 flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-bold tracking-wide">里好餐桌｜寄餐系統</h1>
+      <p class="text-[11px] text-white/80">拍照自動辨識 • 雲端即時更新剩餘份數</p>
+    </div>
+    <button id="btnSettings" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center">
+      <i class="fa-solid fa-gear"></i>
+    </button>
+  </header>
+
+  <main class="max-w-md mx-auto p-4 flex flex-col gap-4">
+    <!-- 拍照上傳區 -->
+    <div id="captureCard" class="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm text-center">
+      <div class="w-16 h-16 mx-auto rounded-full bg-amber-50 text-brand flex items-center justify-center text-2xl mb-3">
+        <i class="fa-solid fa-camera"></i>
+      </div>
+      <h2 class="font-bold text-stone-800 text-base">拍攝「寄餐兌換簽領表」</h2>
+      <p class="text-xs text-stone-500 mt-1">AI 自動抓取姓名、電話、方案與最新剩餘餐數</p>
+      <label class="mt-4 w-full py-3.5 bg-brand text-white rounded-xl font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition">
+        <i class="fa-solid fa-camera-retro"></i> 開啟相機拍照上傳
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+      </label>
+      <label class="mt-2 inline-flex items-center gap-1 text-xs text-stone-500 cursor-pointer py-1">
+        <i class="fa-regular fa-image"></i> 從相簿選取照片
+        <input type="file" id="albumInput" accept="image/*" class="hidden" />
+      </label>
+    </div>
+
+    <!-- 預覽與掃描狀態 -->
+    <div id="previewCard" class="hidden bg-white rounded-2xl overflow-hidden border border-stone-200 shadow-sm relative">
+      <img id="previewImg" class="w-full max-h-64 object-contain bg-stone-900" />
+      <div id="scanOverlay" class="hidden absolute inset-0 bg-stone-900/70 text-white flex flex-col items-center justify-center">
+        <div class="w-10 h-10 border-4 border-white/30 border-t-white rounded-full animate-spin mb-2"></div>
+        <p class="text-sm font-bold">AI 辨識簽領表中...</p>
+      </div>
+      <div class="p-2 flex justify-end bg-stone-50 border-t border-stone-200">
+        <button id="btnRetake" class="text-xs px-3 py-1.5 bg-stone-200 rounded-lg font-medium">重新拍攝</button>
+      </div>
+    </div>
+
+    <!-- 核對表單 -->
+    <form id="mealForm" class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col gap-3">
+      <h3 class="font-bold text-sm text-stone-800 border-b border-stone-100 pb-2">① 核對顧客與剩餘數量</h3>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="text-xs font-bold text-stone-600">顧客姓名 *</label>
+          <input id="fName" type="text" required class="w-full mt-1 px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-stone-600">顧客電話 *</label>
+          <input id="fPhone" type="tel" required class="w-full mt-1 px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-xl" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="text-xs font-bold text-stone-600">預購日期</label>
+          <input id="fPurchaseDate" type="text" placeholder="YYYY/MM/DD" class="w-full mt-1 px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-stone-600">預購方案</label>
+          <select id="fPlan" class="w-full mt-1 px-2 py-2 text-xs bg-stone-50 border border-stone-300 rounded-xl">
+            <option value="健康餐盒 10份 (贈5飲)">健康餐盒 10份 (贈5飲)</option>
+            <option value="健康餐盒 20份 (贈15飲)">健康餐盒 20份 (贈15飲)</option>
+            <option value="吃得飽沙拉 10份 (贈10飲)">吃得飽沙拉 10份 (贈10飲)</option>
+            <option value="吃得飽沙拉 20份 (贈20飲)">吃得飽沙拉 20份 (贈20飲)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 bg-amber-50/70 p-3 rounded-xl border border-amber-200/70">
+        <div>
+          <label class="text-xs font-bold text-brand">剩餘餐點 (份) *</label>
+          <input id="fRemMeals" type="number" required class="w-full mt-1 px-3 py-2 text-xl font-bold text-brand bg-white border border-amber-300 rounded-xl text-center" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-emerald-700">剩餘飲品/湯 (次) *</label>
+          <input id="fRemDrinks" type="number" required class="w-full mt-1 px-3 py-2 text-xl font-bold text-emerald-700 bg-white border border-emerald-300 rounded-xl text-center" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="text-[11px] font-bold text-stone-600">序號</label>
+          <input id="fSeq" type="text" placeholder="01" class="w-full mt-1 px-2 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-stone-600">兌換日期</label>
+          <input id="fRedeemDate" type="text" placeholder="2026/12/22" class="w-full mt-1 px-2 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-stone-600">升級差額</label>
+          <input id="fUpgrade" type="number" value="0" class="w-full mt-1 px-2 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="text-[11px] font-bold text-stone-600">本次領餐</label>
+          <input id="fUsedMeals" type="number" value="1" class="w-full mt-1 px-2 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-stone-600">本次領飲</label>
+          <input id="fUsedDrinks" type="number" value="0" class="w-full mt-1 px-2 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-stone-600">經手店員</label>
+          <input id="fStaff" type="text" placeholder="店員" class="w-full mt-1 px-2 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg" />
+        </div>
+      </div>
+
+      <button type="submit" id="btnSubmit" class="mt-2 w-full py-3.5 bg-emerald-600 text-white rounded-xl font-bold shadow-md flex items-center justify-center gap-2 active:scale-95 transition">
+        <i class="fa-solid fa-cloud-arrow-up"></i> 確認無誤 • 更新雲端試算表
+      </button>
+    </form>
+
+    <div id="statusBox" class="hidden p-3 rounded-xl text-xs font-bold text-center"></div>
+  </main>
+
+  <!-- 設定視窗 -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 w-full max-w-sm flex flex-col gap-3">
+      <h3 class="font-bold text-base">系統串接設定</h3>
+      <div>
+        <label class="text-xs font-bold text-stone-600">Apps Script 網址 (/exec)</label>
+        <input id="cfgSheetUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full mt-1 px-3 py-2 text-xs border rounded-lg" />
+      </div>
+      <div>
+        <label class="text-xs font-bold text-stone-600">Gemini API Key</label>
+        <input id="cfgApiKey" type="text" placeholder="填入您的 Gemini API Key" class="w-full mt-1 px-3 py-2 text-xs border rounded-lg" />
+      </div>
+      <div class="flex gap-2 mt-2">
+        <button id="btnCloseSettings" class="flex-1 py-2 bg-stone-200 rounded-xl text-xs font-bold">取消</button>
+        <button id="btnSaveSettings" class="flex-1 py-2 bg-brand text-white rounded-xl text-xs font-bold">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PLAN_MAP = {
+      "健康餐盒 10份 (贈5飲)": { meals: 10, drinks: 5 },
+      "健康餐盒 20份 (贈15飲)": { meals: 20, drinks: 15 },
+      "吃得飽沙拉 10份 (贈10飲)": { meals: 10, drinks: 10 },
+      "吃得飽沙拉 20份 (贈20飲)": { meals: 20, drinks: 20 }
+    };
+
+    const $ = id => document.getElementById(id);
+    let currentImageBase64 = "";
+
+    // 載入設定（亦支援網址參數 ?sheetUrl=...&apiKey=...）
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("sheetUrl")) localStorage.setItem("liho_meal_sheet", params.get("sheetUrl"));
+    if (params.get("apiKey")) localStorage.setItem("liho_meal_key", params.get("apiKey"));
+
+    $("btnSettings").onclick = () => {
+      $("cfgSheetUrl").value = localStorage.getItem("liho_meal_sheet") || "";
+      $("cfgApiKey").value = localStorage.getItem("liho_meal_key") || "";
+      $("settingsModal").classList.remove("hidden");
+    };
+    $("btnCloseSettings").onclick = () => $("settingsModal").classList.add("hidden");
+    $("btnSaveSettings").onclick = () => {
+      localStorage.setItem("liho_meal_sheet", $("cfgSheetUrl").value.trim());
+      localStorage.setItem("liho_meal_key", $("cfgApiKey").value.trim());
+      $("settingsModal").classList.add("hidden");
+      showStatus("設定已儲存！", "success");
+    };
+
+    function showStatus(msg, type = "info") {
+      const box = $("statusBox");
+      box.className = "p-3 rounded-xl text-xs font-bold text-center " +
+        (type === "success" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
+         type === "error" ? "bg-red-50 text-red-700 border border-red-200" :
+         "bg-amber-50 text-amber-700 border border-amber-200");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function compressImage(file) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const max = 1280;
+            let w = img.width, h = img.height;
+            if (w > max || h > max) {
+              if (w > h) { h = Math.round(h * max / w); w = max; }
+              else { w = Math.round(w * max / h); h = max; }
+            }
+            canvas.width = w; canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.8));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      currentImageBase64 = await compressImage(file);
+      $("previewImg").src = currentImageBase64;
+      $("captureCard").classList.add("hidden");
+      $("previewCard").classList.remove("hidden");
+      await runGeminiOCR(currentImageBase64);
+    }
+
+    $("cameraInput").onchange = e => handleFile(e.target.files[0]);
+    $("albumInput").onchange = e => handleFile(e.target.files[0]);
+    $("btnRetake").onclick = () => {
+      currentImageBase64 = "";
+      $("previewCard").classList.add("hidden");
+      $("captureCard").classList.remove("hidden");
+    };
+
+    async function runGeminiOCR(dataUrl) {
+      const apiKey = localStorage.getItem("liho_meal_key");
+      if (!apiKey) {
+        showStatus("請先點擊右上角 ⚙️ 設定 Gemini API Key", "error");
+        return;
+      }
+      $("scanOverlay").classList.remove("hidden");
+      const base64Data = dataUrl.split(",")[1];
+
+      const prompt = `請辨識這張「里好餐桌 寄餐兌換簽領表」照片，並只回傳純 JSON（不要 Markdown 標記）：
+{
+  "customerName": "顧客姓名",
+  "customerPhone": "顧客電話",
+  "purchaseDate": "預購日期(西元 YYYY/MM/DD)",
+  "planName": "必須為以下四選一：健康餐盒 10份 (贈5飲) | 健康餐盒 20份 (贈15飲) | 吃得飽沙拉 10份 (贈10飲) | 吃得飽沙拉 20份 (贈20飲)",
+  "seq": "表格中『最後一列有填寫』的序號，例如 03",
+  "lastRedeemDate": "最後一列的兌換日期",
+  "usedMeals": 數字(本次領取餐點份數),
+  "remainingMeals": 數字(最後一列的餐點剩餘份數；若表內還沒有任何兌換紀錄，填方案總份數),
+  "usedDrinks": 數字(本次兌換飲品次數),
+  "remainingDrinks": 數字(最後一列的飲品剩餘次數；若表內無紀錄，填方案贈送總次數),
+  "upgradeFee": 數字(最後一列的升級補差額，無則填 0),
+  "staff": "經手店員"
+}`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: base64Data } }] }]
+          })
+        });
+        const json = await res.json();
+        const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const cleaned = raw.replace(/```json|```/g, "").trim();
+        const parsed = JSON.parse(cleaned);
+
+        $("fName").value = parsed.customerName || "";
+        $("fPhone").value = parsed.customerPhone || "";
+        $("fPurchaseDate").value = parsed.purchaseDate || "";
+        if (PLAN_MAP[parsed.planName]) $("fPlan").value = parsed.planName;
+        $("fSeq").value = parsed.seq || "";
+        $("fRedeemDate").value = parsed.lastRedeemDate || "";
+        $("fUsedMeals").value = parsed.usedMeals ?? 0;
+        $("fRemMeals").value = parsed.remainingMeals ?? PLAN_MAP[$("fPlan").value].meals;
+        $("fUsedDrinks").value = parsed.usedDrinks ?? 0;
+        $("fRemDrinks").value = parsed.remainingDrinks ?? PLAN_MAP[$("fPlan").value].drinks;
+        $("fUpgrade").value = parsed.upgradeFee ?? 0;
+        $("fStaff").value = parsed.staff || "";
+        showStatus("辨識完成！請確認數字無誤後按下更新", "success");
+      } catch (err) {
+        showStatus("AI 辨識失敗，請手動輸入或重新拍攝（" + err.message + "）", "error");
+      } finally {
+        $("scanOverlay").classList.add("hidden");
+      }
+    }
+
+    $("mealForm").onsubmit = async e => {
+      e.preventDefault();
+      const sheetUrl = localStorage.getItem("liho_meal_sheet");
+      if (!sheetUrl) {
+        showStatus("請先點擊右上角 ⚙️ 設定 Apps Script 網址", "error");
+        return;
+      }
+      const plan = $("fPlan").value;
+      const planInfo = PLAN_MAP[plan] || { meals: 0, drinks: 0 };
+
+      const payload = {
+        customerName: $("fName").value.trim(),
+        customerPhone: $("fPhone").value.trim(),
+        purchaseDate: $("fPurchaseDate").value.trim(),
+        planName: plan,
+        totalMeals: planInfo.meals,
+        totalDrinks: planInfo.drinks,
+        seq: $("fSeq").value.trim(),
+        lastRedeemDate: $("fRedeemDate").value.trim(),
+        usedMeals: Number($("fUsedMeals").value) || 0,
+        remainingMeals: Number($("fRemMeals").value),
+        usedDrinks: Number($("fUsedDrinks").value) || 0,
+        remainingDrinks: Number($("fRemDrinks").value),
+        upgradeFee: Number($("fUpgrade").value) || 0,
+        staff: $("fStaff").value.trim(),
+        imageBase64: currentImageBase64
+      };
+
+      $("btnSubmit").disabled = true;
+      $("btnSubmit").textContent = "正在同步至雲端試算表...";
+      try {
+        await fetch(sheetUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        showStatus(`✅ 已送出！顧客「${payload.customerName}」剩餘餐數：${payload.remainingMeals} 份 / 飲品：${payload.remainingDrinks} 次`, "success");
+      } catch (err) {
+        showStatus("上傳失敗：" + err.message, "error");
+      } finally {
+        $("btnSubmit").disabled = false;
+        $("btnSubmit").innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> 確認無誤 • 更新雲端試算表';
+      }
+    };
+  </script>
+</body>
+</html>
