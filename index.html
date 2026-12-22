@@ -460,14 +460,13 @@
       var uploadTimeout = setTimeout(function () { controller.abort(); }, 5000);
 
       try {
-        await fetch(sheetUrl, {
-          method: "POST",
-          mode: "no-cors",
-          keepalive: true,
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify(payload)
-        });
+       await fetch(sheetUrl, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      signal: controller.signal,
+      body: JSON.stringify(payload)
+      });
         clearTimeout(uploadTimeout);
         showStatus("✅ 已送出！顧客「" + payload.customerName + "」(#" + payload.seq + ") 剩餘餐數：" + payload.remainingMeals + " 份 / 飲品：" + payload.remainingDrinks + " 次", "success");
       } catch (err) {
