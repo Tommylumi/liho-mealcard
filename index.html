@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>里好餐桌 • 寄餐兌換管理</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="里好寄餐" />
+  <link rel="apple-touch-icon" href="icon.svg?v=1" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=1" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
@@ -457,16 +462,16 @@
       $("btnSubmit").textContent = "正在同步至雲端試算表...";
 
       var controller = new AbortController();
-      var uploadTimeout = setTimeout(function () { controller.abort(); }, 5000);
+      var uploadTimeout = setTimeout(function () { controller.abort(); }, 6000);
 
       try {
-       await fetch(sheetUrl, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      signal: controller.signal,
-      body: JSON.stringify(payload)
-      });
+        await fetch(sheetUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          signal: controller.signal,
+          body: JSON.stringify(payload)
+        });
         clearTimeout(uploadTimeout);
         showStatus("✅ 已送出！顧客「" + payload.customerName + "」(#" + payload.seq + ") 剩餘餐數：" + payload.remainingMeals + " 份 / 飲品：" + payload.remainingDrinks + " 次", "success");
       } catch (err) {
