@@ -35,7 +35,7 @@
         <i class="fa-solid fa-camera"></i>
       </div>
       <h2 class="font-bold text-stone-800 text-base">拍攝「寄餐兌換簽領表」</h2>
-      <p class="text-xs text-stone-500 mt-1">AI 自動抓取姓名、電話、方案與最新剩餘餐數</p>
+      <p class="text-xs text-stone-500 mt-1">AI 自動抓取姓名、電話、序號(#後三碼)、方案與剩餘餐數</p>
       <label class="mt-4 w-full py-3.5 bg-brand text-white rounded-xl font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition">
         <i class="fa-solid fa-camera-retro"></i> 開啟相機拍照上傳
         <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
@@ -107,8 +107,8 @@
 
       <div class="grid grid-cols-3 gap-2">
         <div>
-          <label class="text-[11px] font-bold text-stone-600">序號</label>
-          <input id="fSeq" type="text" placeholder="01" class="w-full mt-1 px-2 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg" />
+          <label class="text-[11px] font-bold text-stone-600">序號 (#後三碼)</label>
+          <input id="fSeq" type="text" placeholder="例如 537" class="w-full mt-1 px-2 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg" />
         </div>
         <div>
           <label class="text-[11px] font-bold text-stone-600">兌換日期</label>
@@ -189,6 +189,14 @@
       showStatus("設定已儲存！", "success");
     };
 
+    // 手動修改電話時，若序號為空自動補後三碼
+    $("fPhone").addEventListener("blur", () => {
+      if (!$("fSeq").value.trim()) {
+        const cleanPhone = $("fPhone").value.replace(/\D/g, "");
+        if (cleanPhone.length >= 3) $("fSeq").value = cleanPhone.slice(-3);
+      }
+    });
+
     function showStatus(msg, type = "info") {
       const box = $("statusBox");
       box.className = "p-3 rounded-xl text-xs font-bold text-center break-words " +
@@ -201,7 +209,7 @@
 
     const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-    // 輕量化壓縮照片 (900px / 0.72) 確保手機網路秒傳
+    // 輕量化壓縮照片 (800px / 0.65) 加快 AI 辨識與雲端試算表同步
     function compressImage(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -211,7 +219,7 @@
           img.onerror = () => reject(new Error("解析照片失敗"));
           img.onload = () => {
             const canvas = document.createElement("canvas");
-            const max = 900;
+            const max = 800;
             let w = img.width, h = img.height;
             if (w > max || h > max) {
               if (w > h) { h = Math.round(h * max / w); w = max; }
@@ -219,7 +227,7 @@
             }
             canvas.width = w; canvas.height = h;
             canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL("image/jpeg", 0.72));
+            resolve(canvas.toDataURL("image/jpeg", 0.65));
           };
           img.src = e.target.result;
         };
@@ -253,182 +261,4 @@
       $("btnRetryOCR").classList.add("hidden");
       $("previewCard").classList.add("hidden");
       $("captureCard").classList.remove("hidden");
-      $("statusBox").classList.add("hidden");
-    };
-
-    async function runGeminiOCR(dataUrl) {
-      const apiKey = localStorage.getItem("liho_meal_key");
-      if (!apiKey) {
-        showStatus("請先點擊右上角 ⚙️ 設定 Gemini API Key", "error");
-        return;
-      }
-
-      $("scanOverlay").classList.remove("hidden");
-      $("btnRetryOCR").classList.add("hidden");
-      $("statusBox").classList.add("hidden");
-      const base64Data = dataUrl.split(",")[1];
-
-      const prompt = `請辨識這張「里好餐桌 寄餐兌換簽領表」照片，只回傳純 JSON（不要 Markdown 標記）：
-{
-  "customerName": "顧客姓名",
-  "customerPhone": "顧客電話",
-  "purchaseDate": "預購日期(西元 YYYY/MM/DD，民國年如115年轉2026)",
-  "planName": "必須為四選一：健康餐盒 10份 (贈5飲) | 健康餐盒 20份 (贈15飲) | 吃得飽沙拉 10份 (贈10飲) | 吃得飽沙拉 20份 (贈20飲)",
-  "seq": "表格中最後一列有填寫的序號，例如 01",
-  "lastRedeemDate": "最後一列的兌換日期(西元 YYYY/MM/DD)",
-  "usedMeals": 數字(本次領取餐點份數),
-  "remainingMeals": 數字(最後一列的餐點剩餘份數；若表內無紀錄填方案總份數),
-  "usedDrinks": 數字(本次兌換飲品次數),
-  "remainingDrinks": 數字(最後一列的飲品剩餘次數；若表內無紀錄填方案贈送總次數),
-  "upgradeFee": 數字(最後一列的升級補差額，無則填 0),
-  "staff": "經手店員"
-}`;
-
-      const models = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"];
-      let parsed = null;
-      let lastErr = "";
-
-      try {
-        for (const model of models) {
-          for (let attempt = 1; attempt <= 2; attempt++) {
-            $("scanStatusText").textContent =
-              attempt === 1
-                ? `AI 辨識中 (${model})...`
-                : `伺服器繁忙，自動重試中 (${model})...`;
-
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-            try {
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  "x-goog-api-key": apiKey
-                },
-                signal: controller.signal,
-                body: JSON.stringify({
-                  contents: [{
-                    role: "user",
-                    parts: [
-                      { text: prompt },
-                      { inline_data: { mime_type: "image/jpeg", data: base64Data } }
-                    ]
-                  }],
-                  generationConfig: {
-                    temperature: 0.1,
-                    maxOutputTokens: 2048,
-                    responseMimeType: "application/json"
-                  }
-                })
-              });
-              clearTimeout(timeoutId);
-
-              const json = await res.json();
-              if (json.error) {
-                lastErr = `[${model}] ${json.error.message}`;
-                const isBusy = res.status === 503 || res.status === 429 ||
-                  /high demand|overloaded|try again|unavailable/i.test(json.error.message);
-                if (isBusy && attempt === 1) {
-                  await sleep(1200);
-                  continue;
-                }
-                break; // 切換下一個備援模型
-              }
-
-              const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-              const match = raw.match(/\{[\s\S]*\}/);
-              if (!match) {
-                lastErr = `[${model}] 未回傳有效 JSON`;
-                break;
-              }
-
-              parsed = JSON.parse(match[0]);
-              if (parsed) break;
-            } catch (e) {
-              clearTimeout(timeoutId);
-              lastErr = e.name === "AbortError" ? `[${model}] 連線逾時` : `[${model}] ${e.message}`;
-              if (attempt === 1) {
-                await sleep(1000);
-                continue;
-              }
-            }
-          }
-          if (parsed) break;
-        }
-
-        if (!parsed) {
-          throw new Error(lastErr || "伺服器未回傳辨識結果");
-        }
-
-        $("fName").value = parsed.customerName || "";
-        $("fPhone").value = parsed.customerPhone || "";
-        $("fPurchaseDate").value = parsed.purchaseDate || "";
-        if (PLAN_MAP[parsed.planName]) $("fPlan").value = parsed.planName;
-        $("fSeq").value = parsed.seq || "";
-        $("fRedeemDate").value = parsed.lastRedeemDate || "";
-        $("fUsedMeals").value = parsed.usedMeals ?? 0;
-        $("fRemMeals").value = parsed.remainingMeals ?? PLAN_MAP[$("fPlan").value].meals;
-        $("fUsedDrinks").value = parsed.usedDrinks ?? 0;
-        $("fRemDrinks").value = parsed.remainingDrinks ?? PLAN_MAP[$("fPlan").value].drinks;
-        $("fUpgrade").value = parsed.upgradeFee ?? 0;
-        $("fStaff").value = parsed.staff || "";
-        showStatus("✅ 辨識完成！請核對數字無誤後按下更新", "success");
-      } catch (err) {
-        $("btnRetryOCR").classList.remove("hidden");
-        showStatus("AI 辨識失敗：" + err.message, "error");
-      } finally {
-        $("scanOverlay").classList.add("hidden");
-      }
-    }
-
-    $("mealForm").onsubmit = async e => {
-      e.preventDefault();
-      const sheetUrl = localStorage.getItem("liho_meal_sheet");
-      if (!sheetUrl) {
-        showStatus("請先點擊右上角 ⚙️ 設定 Apps Script 網址", "error");
-        return;
-      }
-
-      const plan = $("fPlan").value;
-      const planInfo = PLAN_MAP[plan] || { meals: 0, drinks: 0 };
-
-      const payload = {
-        customerName: $("fName").value.trim(),
-        customerPhone: $("fPhone").value.trim(),
-        purchaseDate: $("fPurchaseDate").value.trim(),
-        planName: plan,
-        totalMeals: planInfo.meals,
-        totalDrinks: planInfo.drinks,
-        seq: $("fSeq").value.trim(),
-        lastRedeemDate: $("fRedeemDate").value.trim(),
-        usedMeals: Number($("fUsedMeals").value) || 0,
-        remainingMeals: Number($("fRemMeals").value),
-        usedDrinks: Number($("fUsedDrinks").value) || 0,
-        remainingDrinks: Number($("fRemDrinks").value),
-        upgradeFee: Number($("fUpgrade").value) || 0,
-        staff: $("fStaff").value.trim(),
-        imageBase64: currentImageBase64
-      };
-
-      $("btnSubmit").disabled = true;
-      $("btnSubmit").textContent = "正在同步至雲端試算表...";
-
-      try {
-        await fetch(sheetUrl, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        showStatus(`✅ 已送出！顧客「${payload.customerName}」剩餘餐數：${payload.remainingMeals} 份 / 飲品：${payload.remainingDrinks} 次`, "success");
-      } catch (err) {
-        showStatus("上傳失敗：" + err.message, "error");
-      } finally {
-        $("btnSubmit").disabled = false;
-        $("btnSubmit").innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> 確認無誤 • 更新雲端試算表';
-      }
-    };
-  </script>
-</body>
-</html>
+      $("statusBox").classList.add("hidden
